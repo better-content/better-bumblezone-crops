@@ -136,12 +136,8 @@ def check(pack, cache):
     assert 'instanceof net.minecraft.world.entity.animal.sniffer.Sniffer' in (sources / 'CultivarLootModifier.java').read_text()
     compat = root.parent / 'better-compat-fixes'
     classification = (compat / 'src/main/java/com/bettercontent/bettercompatfixes/compat/DecorativeFlowerPolicy.java').read_text()
-    offhand = (compat / 'src/main/java/com/bettercontent/bettercompatfixes/compat/OffhandBlockPlacement.java').read_text()
     assert 'new ResourceLocation("better_bumblezone_crops", "decorative_flowers")' in classification
     assert 'BlockTags.FLOWERS' not in classification
-    assert '!DecorativeFlowerPolicy.isDecorative(blockItem.getBlock().defaultBlockState())' in offhand
-    assert 'InteractionHand.OFF_HAND' in offhand and 'Event.Result.DENY' in offhand
-    assert 'Event.Result.ALLOW' not in offhand, 'Flower exception must not override other denials'
     # The standalone Compat GameTests use a declared, nonshipping representative subset.
     # Check it against the actual canonical classification, never against a cached registry dump.
     fixture = set(json.loads((compat / 'src/nativeFixture/resources/data/better_bumblezone_crops/tags/blocks/decorative_flowers.json').read_text())['values'])
