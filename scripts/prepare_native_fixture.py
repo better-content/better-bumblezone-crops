@@ -9,7 +9,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "run-gametest/attempts"
 TEMPLATE = ROOT / "gametest/config/the_bumblezone/general.toml"
-TEMPLATE_SHA = "cfa31ee7d8122ffe4873ac64b358dafbee6b1b6c361a79ed0fb349e4d86a0757"
+TEMPLATE_SHA = "6b40a5b0ac9c92ea4081249473739d090df5defd7070db534f7cf4b81e123214"
 FLAT = {
     "layers": [{"block": "minecraft:bedrock", "height": 1},
                {"block": "minecraft:dirt", "height": 2},
@@ -62,7 +62,7 @@ def prepare(run, base=BASE, template=TEMPLATE):
         raise ValueError("Refusing an existing native world")
     content = ordinary(template).read_bytes()
     parsed = tomllib.loads(content.decode())
-    if sha(content) != TEMPLATE_SHA or len(parsed) != 9 or sum(map(len, parsed.values())) != 63:
+    if sha(content) != TEMPLATE_SHA or len(parsed) != 9 or sum(map(len, parsed.values())) != 65:
         raise ValueError("Reviewed complete Bumblezone defaults changed")
     if receipt.exists():
         verify(run, base)

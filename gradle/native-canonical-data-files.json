@@ -5,7 +5,8 @@
   "context_inputs": [
     "mods/create.pw.toml",
     "config/supplementaries-common.toml",
-    "kubejs/data/forge/loot_modifiers/global_loot_modifiers.json"
+    "kubejs/data/forge/loot_modifiers/global_loot_modifiers.json",
+    "kubejs/data/relics/loot_modifiers/relic_loot.json"
   ],
   "resources": [
     "data/farmersrespite/loot_tables/blocks/kettle.json",

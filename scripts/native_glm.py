@@ -115,6 +115,13 @@ def verify(root, bindings):
             str(sorted(set(definitions) ^ set(selected))))
     overrides = {p.relative_to(root/'kubejs').as_posix() for p in (root/'kubejs/data').glob('*/loot_modifiers/**/*.json')}
     scope = json.loads(ordinary(REPO/'gradle/native-canonical-data-files.json').read_bytes())
+    # The pack now overrides Relics, which is not in the nursery/crops SDK.
+    relic = resource('relics:relic_loot')
+    if 'kubejs/' + relic in scope.get('context_inputs', []):
+        require(relic in overrides and relic in paths and 'relics:relic_loot' not in declarations
+                and sha(ordinary(root/'kubejs'/relic).read_bytes()) == '11a4866c50acf2c52ab8e90f0cccc09a7340d310e2cb6fbb6dc5ababb6ae0ea0',
+                'Out-of-profile Relics override changed or entered the SDK')
+        overrides.remove(relic)
     require(overrides - {INDEX} == {n for n in scope['resources'] if '/loot_modifiers/' in n} <= set(paths),
             'Unreviewed or missing canonical overrides')
     rows = []

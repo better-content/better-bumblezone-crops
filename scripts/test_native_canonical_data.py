@@ -77,7 +77,10 @@ class CanonicalControls(unittest.TestCase):
         directory, manifest, data = self.fixture()
         self.assertEqual(len(self.verify_with_synthetic_git(manifest)['resources']), 10)
         self.assertNotIn(prepare.INDEX, [r['resource'] for r in data['resources']])
-        self.assertEqual(len(data['context_inputs']), 3)
+        self.assertEqual([row['source'] for row in data['context_inputs']], [
+            'mods/create.pw.toml', 'config/supplementaries-common.toml',
+            'kubejs/data/forge/loot_modifiers/global_loot_modifiers.json',
+            'kubejs/data/relics/loot_modifiers/relic_loot.json'])
         print('Retained SYNTHETIC canonical controls:', directory)
 
     def test_missing_extra_reordered_duplicate_or_changed_inputs_fail(self):
