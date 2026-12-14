@@ -38,7 +38,7 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:blueprint-382216:6408581",
+      "coordinate": "curse.maven:blueprint-382216:8827009",
       "role": "upstream_original"
     },
     {
@@ -58,7 +58,7 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:farmers-delight-398521:8007609",
+      "coordinate": "curse.maven:farmers-delight-398521:8765179",
       "role": "upstream_original"
     },
     {
@@ -66,15 +66,15 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:geckolib-388172:7553267",
+      "coordinate": "curse.maven:geckolib-388172:9842853",
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:genetic-animals-313213:6134040",
+      "coordinate": "curse.maven:genetic-animals-313213:9708517",
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:goety-586095:8087429",
+      "coordinate": "curse.maven:goety-586095:9943040",
       "role": "upstream_original"
     },
     {
@@ -90,7 +90,7 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:project-vibrant-journeys-300297:7917640",
+      "coordinate": "curse.maven:project-vibrant-journeys-300297:8198495",
       "role": "upstream_original"
     },
     {
@@ -98,11 +98,11 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:selene-499980:8261419",
+      "coordinate": "curse.maven:selene-499980:9493250",
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:supplementaries-412082:7884611",
+      "coordinate": "curse.maven:supplementaries-412082:9635391",
       "role": "upstream_original"
     },
     {
@@ -110,11 +110,11 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:the-bumblezone-362479:8548194",
+      "coordinate": "curse.maven:the-bumblezone-362479:9914082",
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:the-deep-void-982999:8507128",
+      "coordinate": "curse.maven:the-deep-void-982999:10193940",
       "role": "upstream_original"
     },
     {
@@ -122,7 +122,7 @@
       "role": "upstream_original"
     },
     {
-      "coordinate": "curse.maven:ubes-delight-903894:7734900",
+      "coordinate": "curse.maven:ubes-delight-903894:8991612",
       "role": "upstream_original"
     },
     {

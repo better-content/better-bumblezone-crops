@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Ten byte-identical ordinary resources + explicitly TRANSFORMED reviewed fixed72 fixture index. No gameplay repair."""
+"""Ten byte-identical ordinary resources + explicitly TRANSFORMED SDK-derived fixture index. No gameplay repair."""
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 import tomllib
 import uuid
-import fixed_native_glm_policy as fixed_glm
+import native_glm as glm
 
 REPO = Path(__file__).resolve().parents[1]
 SCOPE = REPO/'gradle/native-canonical-data-files.json'
@@ -39,6 +38,8 @@ def verify_sdk_roles(data):
 
 def verify(manifest):
     data = json.loads(checked_file(manifest))
+    assert manifest.name == 'manifest.json' and manifest.parent.name == str(uuid.UUID(data['attempt'])) == data['attempt']
+    assert Path(data['sdk_bindings_path']) == manifest.parent/'sdk-bindings.json'
     verify_sdk_roles(data)
     scope = json.loads(checked_file(SCOPE))
     assert data['schema'] == 'bc.crops_canonical_snapshot.v2' and data['global_index_projected'] is True
@@ -51,11 +52,11 @@ def verify(manifest):
     create = tomllib.loads(checked_file(root/'mods/create.pw.toml').decode())
     assert create['side'] == 'both' and create['update']['curseforge'] == {'file-id': 7178761, 'project-id': 328085}
     pack = manifest.parent/'pack'
-    projection, transformed, parent = fixed_glm.verify(root, Path(data['archives']))
+    projection, transformed, parent = glm.verify(root, Path(data['sdk_bindings_path']))
     assert projection == data['projection'], 'Recomputed full closure/recipe differs'
     assert checked_file(manifest.parent/'canonical-parent/global_loot_modifiers.json') == parent
-    assert checked_file(manifest.parent/'frozen-scope.json') == fixed_glm.POLICY.read_bytes()
-    assert checked_file(pack/INDEX) == transformed, 'TRANSFORMED fixed72 index changed'
+    assert checked_file(manifest.parent/'frozen-scope.json') == glm.POLICY.read_bytes()
+    assert checked_file(pack/INDEX) == transformed, 'TRANSFORMED index changed'
     files = sorted(p.relative_to(pack).as_posix() for p in pack.rglob('*') if p.is_file())
     assert files == sorted([*scope['resources'], INDEX, 'pack.mcmeta']), 'Extra/missing snapshot resource'
     assert [r['source'] for r in data['context_inputs']] == scope['context_inputs']
@@ -80,18 +81,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--verify', type=Path)
     parser.add_argument('--root', type=Path)
-    parser.add_argument('--archives', type=Path)
     parser.add_argument('--attempt')
-    parser.add_argument('--task')
-    parser.add_argument('--owner')
     parser.add_argument('--sdk-bindings-stdin', action='store_true')
     args = parser.parse_args()
     if args.verify:
         data = verify(args.verify.absolute())
         print('Canonical inputs/snapshot still byte-identical: ' + data['attempt'])
     else:
-        if not all((args.root, args.archives, args.attempt, args.task, args.owner)):
-            parser.error('Snapshot needs explicit author Root, actual raw SDK archives directory, canonical attempt UUID, active retention task and owner')
+        if not all((args.root, args.attempt, args.sdk_bindings_stdin)):
+            parser.error('Snapshot needs explicit pack root, attempt UUID and resolved SDK bindings')
         assert str(uuid.UUID(args.attempt)) == args.attempt
         root = args.root.absolute()
         assert root.resolve() == root and git(root, 'rev-parse', '--show-toplevel') == str(root)
@@ -110,7 +108,7 @@ if __name__ == '__main__':
             raw = checked_file(path)
             role_inputs[str(path)] = sha(raw)
             return raw
-        for name in ('gradle/native-sdk-roles.json', 'gradle/native-sdk-roles.gradle', 'gradle/native-canonical-providers.gradle', 'scripts/canonical_sdk_roles.py', 'scripts/prepare-native-canonical-data.py'):
+        for name in ('gradle/native-sdk-roles.json', 'gradle/native-sdk-roles.gradle', 'gradle/native-canonical-providers.gradle', 'scripts/canonical_sdk_roles.py', 'scripts/native_glm.py', 'scripts/prepare-native-canonical-data.py'):
             role_read(REPO/name)
         sdk_roles = canonical_sdk_roles.validate(json.loads(binding_bytes),
             json.loads(role_read(REPO/'gradle/native-sdk-roles.json')), role_read)
@@ -118,12 +116,6 @@ if __name__ == '__main__':
         for p in [destination, *destination.parents]:
             assert not p.is_symlink(), 'Snapshot ancestry is a symlink'
         assert not destination.exists(), 'Never adopt an existing snapshot'
-        registry = Path(os.environ.get('BC_RETENTION_REGISTRY', '/home/dev/.worklane/disposable-tasks.json'))
-        assert registry.is_absolute(), 'Retention registry must be explicitly absolute'
-        tasks = json.loads(checked_file(registry))['tasks']
-        task = tasks[args.task]
-        assert task['state'] == 'active' and task['owner'] == args.owner
-        assert any(destination.is_relative_to(Path(p)) for p in task['paths']), 'Register inputs before creating them'
         head = git(root, 'rev-parse', 'HEAD')
         rows = []
         payloads = []
@@ -144,13 +136,16 @@ if __name__ == '__main__':
             assert subprocess.check_output(['git','-C',str(root),'show','HEAD:'+relative]) == raw
             context.append(dict(source=relative, blob=git(root, 'rev-parse', 'HEAD:'+relative), sha256=sha(raw)))
         assert git(root, 'rev-parse', 'HEAD') == head, 'Root HEAD changed during snapshot'
-        projection, transformed, parent_bytes = fixed_glm.verify(root, args.archives.absolute())
         destination.mkdir(parents=True, exist_ok=False)
+        binding_path = destination/'sdk-bindings.json'
+        binding_path.write_bytes(binding_bytes)
+        role_inputs[str(binding_path)] = sha(binding_bytes)
+        projection, transformed, parent_bytes = glm.verify(root, binding_path)
         pack = destination/'pack'
         original = destination/'canonical-parent/global_loot_modifiers.json'
         original.parent.mkdir()
         original.write_bytes(parent_bytes)
-        (destination/'frozen-scope.json').write_bytes(fixed_glm.POLICY.read_bytes())
+        (destination/'frozen-scope.json').write_bytes(glm.POLICY.read_bytes())
         index = pack/INDEX
         index.parent.mkdir(parents=True)
         index.write_bytes(transformed)
@@ -161,12 +156,9 @@ if __name__ == '__main__':
                 f.write(raw)
             p.chmod(0o444)
         (pack/'pack.mcmeta').write_text(json.dumps(dict(pack=dict(pack_format=15, description=scope['pack_id'])))+'\n')
-        binding_path = destination/'sdk-bindings.json'
-        binding_path.write_bytes(binding_bytes)
-        role_inputs[str(binding_path)] = sha(binding_bytes)
         manifest = destination/'manifest.json'
         manifest.write_text(json.dumps(dict(schema='bc.crops_canonical_snapshot.v2', attempt=args.attempt,
-            root=str(root), archives=str(args.archives.absolute()), root_head=head, scope_sha256=sha(scope_bytes), pack_id=scope['pack_id'],
+            root=str(root), root_head=head, scope_sha256=sha(scope_bytes), pack_id=scope['pack_id'],
             pack_format=15, resources=rows, context_inputs=context, projection=projection, global_index_projected=True,
             sdk_role_inputs=role_inputs, sdk_role_binding=sdk_roles, sdk_bindings_path=str(binding_path)), indent=2)+'\n')
         verify(manifest)

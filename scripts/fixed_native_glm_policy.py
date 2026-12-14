@@ -1,4 +1,4 @@
-"""Reviewed FIXED projection, not a generic scope/filtering engine. No task-artifact dependency."""
+"""Historical model for mutation controls only. Native preparation uses native_glm."""
 from contextlib import ExitStack
 import hashlib
 import io
@@ -8,7 +8,7 @@ import re
 import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
-POLICY = REPO/'gradle/native-canonical-glm-policy.json'
+POLICY = REPO/'scripts/testdata/historical-glm-policy.json'
 INDEX = 'data/forge/loot_modifiers/global_loot_modifiers.json'
 IN = 'IN_DOMAIN_DEFINITION_PRESENT'
 OUT = 'OUTSIDE_DOMAIN_RESOURCE_EXISTS_ONLY_IN_UNSELECTED_PRODUCTION_PROVIDER'

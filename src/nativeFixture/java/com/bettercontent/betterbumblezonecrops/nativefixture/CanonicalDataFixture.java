@@ -16,7 +16,7 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.util.*;
 
-/** Required gameTestServer-only data: ten exact Root resources + separately labelled fixed72 TRANSFORMED index. */
+/** Required gameTestServer-only data: ten exact Root resources + separately labelled SDK-derived TRANSFORMED index. */
 @Mod.EventBusSubscriber(modid = "better_bumblezone_crops", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CanonicalDataFixture {
     private static final String PROPERTY = "bc.crops.canonical.manifest";
@@ -171,7 +171,7 @@ public final class CanonicalDataFixture {
         }
         return result;
     }
-    /** Per existing72 traversal only; scalar state never contains loader/pack/Native objects. */
+    /** Per projected traversal only; scalar state never contains loader/pack/Native objects. */
     private static void claimOwnerPack(Map<String, String> ownersByPackId, String packId, String group) {
         if (ownersByPackId == null) return; // Original Ars input check; full collision proof stays at manager RETURN.
         String previous = ownersByPackId.putIfAbsent(packId, group);
@@ -238,9 +238,23 @@ public final class CanonicalDataFixture {
             require(bytes.length <= MAX_BYTES && sha(bytes).equals(projection.get("frozen_manifest_sha256").getAsString()), "Owned fixed policy drift");
             fixed = JsonParser.parseString(new String(bytes, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
         }
-        require(fixed.getAsJsonArray("root_rows").size() == 226, "Missing full canonical row/omission proof");
-        var ids = fixed.getAsJsonArray("proposed_ordered_in_domain_ids");
-        require(ids.size() == 72 && ids.equals(projection.getAsJsonArray("ordered_ids")), "Mandatory fixed72 identity/order drift");
+        var parentBytes = read(Path.of(System.getProperty(PROPERTY)).resolveSibling("canonical-parent/global_loot_modifiers.json"));
+        require(sha(parentBytes).equals(projection.get("canonical_parent_sha256").getAsString()), "Canonical parent changed");
+        var parent = JsonParser.parseString(new String(parentBytes, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        var canonical = parent.getAsJsonArray("entries");
+        require(parent.get("replace").getAsBoolean() && canonical.equals(projection.getAsJsonArray("canonical_ids")), "Canonical order drift");
+        var remaining = new TreeSet<>(projection.getAsJsonObject("declarations").keySet());
+        var seen = new HashSet<String>();
+        var ids = new JsonArray();
+        for (var entry : canonical) {
+            require(seen.add(entry.getAsString()), "Duplicate canonical entry");
+            if (remaining.remove(entry.getAsString())) ids.add(entry);
+        }
+        var exclusions = new JsonArray();
+        remaining.forEach(exclusions::add);
+        require(exclusions.equals(projection.getAsJsonArray("excluded_sdk_ids")), "SDK exclusion drift");
+        for (var required : fixed.getAsJsonArray("required_ids")) require(ids.contains(required), "Required GLM omitted");
+        require(ids.size() > 0 && ids.equals(projection.getAsJsonArray("ordered_ids")), "Mandatory GLM identity/order drift");
         var indexId = new ResourceLocation("forge", "loot_modifiers/global_loot_modifiers.json");
         var effectiveIndex = resources.getResource(indexId).orElseThrow();
         require(PACK_ID.equals(effectiveIndex.sourcePackId()), "Transformed policy has wrong actual origin");
@@ -263,13 +277,13 @@ public final class CanonicalDataFixture {
         // No private map, reflection, second decode, modifier.apply, loot context or world query.
         var loaded = new ArrayList<>(manager.getAllLootMods());
         var expected = projection.getAsJsonArray("resources");
-        require(expected.size() == 72 && loaded.size() == 72, "Mandatory actual decoded72 incomplete/extra");
+        require(expected.size() == ids.size() && loaded.size() == ids.size(), "Mandatory decoded projection incomplete/extra");
         var registry = net.minecraftforge.registries.ForgeRegistries.GLOBAL_LOOT_MODIFIER_SERIALIZERS.get();
         require(registry != null, "Actual native codec registry missing");
         var rows = new JsonArray();
         Map<String, String> ownersByPackId = new HashMap<>();
         ownersByPackId.put(PACK_ID, PACK_ID);
-        for (int i = 0; i < 72; i++) {
+        for (int i = 0; i < ids.size(); i++) {
             var row = expected.get(i).getAsJsonObject();
             require(row.get("id").equals(ids.get(i)), "Decoded projection ordinal drift");
             var codecId = new ResourceLocation(row.get("codec").getAsString());
@@ -315,12 +329,12 @@ public final class CanonicalDataFixture {
             rows.add(item);
         }
         var result = new JsonObject();
-        result.addProperty("kind", "TRANSFORMED_FIXED72_NOT_BYTE_IDENTICAL_ROOT_INDEX");
+        result.addProperty("kind", "TRANSFORMED_SDK_NOT_BYTE_IDENTICAL_ROOT_INDEX");
         result.addProperty("indexSourcePackId", effectiveIndex.sourcePackId());
         result.addProperty("indexSha256", projection.get("index_sha256").getAsString());
-        result.addProperty("canonical226ParentSha256", projection.get("canonical_parent_sha256").getAsString());
+        result.addProperty("canonicalParentSha256", projection.get("canonical_parent_sha256").getAsString());
         result.addProperty("frozenManifestSha256", projection.get("frozen_manifest_sha256").getAsString());
-        result.addProperty("gameplayApplyConditionsOrEffectsPerformedForAll72", false);
+        result.addProperty("gameplayApplyConditionsOrEffectsPerformedForAll", false);
         result.add("orderedIds", ids.deepCopy());
         result.add("actualLoadedDefinitionsAndCodecs", rows);
         return result;

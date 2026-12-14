@@ -49,23 +49,23 @@ tasks.register('verifyCanonicalDataRunConfigGuard') {
             throw new GradleException('Canonical input UUID differs from actual native attempt')
     }
 }
-tasks.matching { it.name == 'verifyFast' }.configureEach { dependsOn('verifyCanonicalDataRunConfigGuard') }
+tasks.register('verifyCanonicalDataControls', Exec) {
+    commandLine 'python3', '-B', 'scripts/test_native_canonical_data.py'
+}
+tasks.matching { it.name == 'verifyFast' }.configureEach { dependsOn('verifyCanonicalDataRunConfigGuard', 'verifyCanonicalDataControls') }
 tasks.register('prepareCanonicalDataSnapshot') {
     group = 'verification'
     dependsOn('verifyCanonicalDataRunConfigGuard')
     // Intentionally no reusable task outputs: a fresh immutable snapshot is required per native UUID.
     doLast {
         if (value == null) {
-            def bindings = ['BC_CANONICAL_PACK_ROOT', 'BC_CANONICAL_ARCHIVES', 'BC_CANONICAL_ACTIVITY', 'BC_OWNER_SESSION']
-                .collectEntries { name -> [(name): providers.environmentVariable(name).orNull] }
-            if (bindings.values().any { it == null || it.trim().isEmpty() })
-                throw new GradleException('Required canonical native inputs missing: explicit BC_CANONICAL_PACK_ROOT, BC_CANONICAL_ARCHIVES, BC_CANONICAL_ACTIVITY and BC_OWNER_SESSION. Register owning output scope before Gradle. No sibling checkout inference or conversation snapshot dependency.')
+            def root = providers.environmentVariable('BC_CANONICAL_PACK_ROOT').orNull
+            if (!root?.trim()) throw new GradleException('Required canonical native inputs missing: BC_CANONICAL_PACK_ROOT')
             def sdkBindings = groovy.json.JsonOutput.toJson(project.ext.bcCanonicalSdkRoles()).getBytes('UTF-8')
             project.exec {
                 standardInput = new ByteArrayInputStream(sdkBindings)
                 commandLine('python3', '-B', 'scripts/prepare-native-canonical-data.py',
-                    '--root', bindings.BC_CANONICAL_PACK_ROOT, '--archives', bindings.BC_CANONICAL_ARCHIVES,
-                    '--attempt', token, '--task', bindings.BC_CANONICAL_ACTIVITY, '--owner', bindings.BC_OWNER_SESSION,
+                    '--root', root, '--attempt', token,
                     '--sdk-bindings-stdin')
             }
         }
@@ -73,7 +73,7 @@ tasks.register('prepareCanonicalDataSnapshot') {
         verifySnapshot()
         descriptor = new groovy.json.JsonSlurper().parse(snapshot)
         if (descriptor.schema != 'bc.crops_canonical_snapshot.v2' || descriptor.attempt != token || descriptor.global_index_projected != true)
-            throw new GradleException('Canonical snapshot UUID/schema/fixed projection drift')
+            throw new GradleException('Canonical snapshot UUID/schema/projection drift')
         nativeRun.property('bc.crops.canonical.manifest.sha256', java.security.MessageDigest.getInstance('SHA-256').digest(snapshot.bytes).encodeHex().toString())
     }
 }
@@ -107,7 +107,8 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
         def observed = new groovy.json.JsonSlurper().parse(proof)
         if (observed.schema != 'bc.crops_effective_canonical_data.v1' || observed.attempt != token ||
                 observed.resources.size() != 10 || observed.globalIndexProjected != true ||
-                observed.glmProjection.actualLoadedDefinitionsAndCodecs.size() != 72 ||
+                !descriptor.projection.ordered_ids ||
+                observed.glmProjection.actualLoadedDefinitionsAndCodecs.size() != descriptor.projection.ordered_ids.size() ||
                 observed.glmProjection.orderedIds != descriptor.projection.ordered_ids)
             throw new GradleException('Incomplete actual canonical ResourceManager proof')
     }

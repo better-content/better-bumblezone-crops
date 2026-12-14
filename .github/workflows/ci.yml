@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 45
     env:
       BC_CI_PACK_REF: ${{ vars.BC_CI_PACK_REF }}
+      BC_CANONICAL_PACK_ROOT: ${{ github.workspace }}/better-content-modpack
+      BC_CUSTOM_MOD_JAR_DIR: ${{ github.workspace }}/native-ci/providers
     steps:
       - name: Require immutable provider baseline
         shell: bash
@@ -37,12 +39,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Prepare verified providers and canonical native inputs
         run: >-
-          python3 better-content-modpack/.github/scripts/prepare-native-ci-inputs.py
+          python3 better-content-modpack/.github/scripts/prepare-provider-jars.py
           --pack-root better-content-modpack --repository better-bumblezone-crops
-          --source-root mod_source/better-bumblezone-crops --output native-ci
+          --output native-ci/providers
       - name: Verify repository
         working-directory: mod_source/better-bumblezone-crops
         run: ./gradlew --no-daemon --max-workers=2 --no-build-cache verifyFull
+      - name: Verify isolated nursery
+        working-directory: mod_source/better-bumblezone-crops
+        run: ./gradlew --no-daemon --max-workers=2 --no-build-cache runNurseryGameTestServer
       - name: Preserve verification evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,8 +59,7 @@ jobs:
             mod_source/better-bumblezone-crops/run-gametest/attempts/*/logs/
             mod_source/better-bumblezone-crops/run-gametest/attempts/*/*proof.json
             mod_source/better-bumblezone-crops/.native-fixture-inputs/*/manifest.json
-            native-ci/receipt.json
+            mod_source/better-bumblezone-crops/run-nursery-gametest/attempts/*/logs/
             native-ci/providers/providers.json
-            native-ci/retention.json
           if-no-files-found: ignore
           retention-days: 14

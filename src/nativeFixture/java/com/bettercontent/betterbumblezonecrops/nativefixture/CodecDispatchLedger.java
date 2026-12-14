@@ -20,7 +20,7 @@ public final class CodecDispatchLedger {
     private int starts;
     public synchronized void fail(String reason) { if (fault == null) fault = reason; }
     public void begin(List<String> ids) {
-        if (owner != null || ++starts > 4 || ids.isEmpty() || ids.size() > 72
+        if (owner != null || ++starts > 4 || ids.isEmpty() || ids.size() > 4096
                 || ids.stream().distinct().count() != ids.size() || ids.stream().anyMatch(s -> s.length() > 160)) {
             fail("APPLY_BOUNDS"); current.remove(); return;
         }

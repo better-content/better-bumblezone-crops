@@ -7,7 +7,9 @@ def normal = { String value -> value.split(':').take(3).join(':').replaceAll(/_m
 def apiArchives = configurations.create('canonicalSdkExplicitApiArchives') {
     canBeResolved = true; canBeConsumed = false; transitive = false
 }
-roleSpec.roles.findAll { it.explicit_api_archive == true }.each { dependencies.add(apiArchives.name, it.coordinate) }
+roleSpec.roles.findAll { it.explicit_api_archive || it.role == 'upstream_original' }.each {
+    dependencies.add(apiArchives.name, it.coordinate)
+}
 tasks.register('verifyCanonicalSdkRoleControls') {
     group = 'verification'
     doLast { project.exec { commandLine('python3', '-B', 'scripts/test_canonical_sdk_roles.py') } }
@@ -48,6 +50,8 @@ project.ext.bcCanonicalSdkRoles = {
     [actual_declared_sdk_coordinates: actual, actual_declared_sdk_files: declaredFiles,
      actual_declared_original_coordinates: roleSpec.roles.findAll { it.role != 'canonical_producer' }.collect { it.coordinate }.sort(),
      declared_sdk_configuration_roles: entries,
-     canonical_providers: peers, upstream_api_archives: rawApis,
+     canonical_providers: peers,
+     upstream_api_archives: rawApis.findAll { !it.coordinate.startsWith('curse.maven:') },
+     upstream_originals: rawApis.findAll { it.coordinate.startsWith('curse.maven:') },
      canonical_staging: file(providers.environmentVariable('BC_CUSTOM_MOD_JAR_DIR').get()).absolutePath]
 }

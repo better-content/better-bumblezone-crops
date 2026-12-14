@@ -25,7 +25,7 @@ public final class CodecDispatchLedgerTest {
         return ledger;
     }
     @Test public void everyOriginalRowMustProveSelectionInputAndBodyForBothDeclaredScopes() {
-        for (int size : List.of(16, 72)) {
+        for (int size : List.of(16, 71, 72, 73)) {
             var ledger = complete(size, "none");
             for (int i = 0; i < size; i++) ledger.requireLoaded(i, "test:row_" + i, "test:codec", HASH, "example.Body");
             ledger.end(); assertFalse(ledger.active());
@@ -54,7 +54,7 @@ public final class CodecDispatchLedgerTest {
         assertThrows(IllegalStateException.class, () -> order.requireLoaded(0, "test:row_0", "test:codec", HASH, "example.Body"));
         var overlap = complete(16, "none"); overlap.begin(ids(16));
         assertThrows(IllegalStateException.class, () -> overlap.requireLoaded(0, "test:row_0", "test:codec", HASH, "example.Body"));
-        var overflow = new CodecDispatchLedger(); overflow.begin(ids(73));
+        var overflow = new CodecDispatchLedger(); overflow.begin(ids(4097));
         assertThrows(IllegalStateException.class, () -> overflow.requireLoaded(0, "test:row_0", "test:codec", HASH, "example.Body"));
     }
 }

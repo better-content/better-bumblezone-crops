@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = {"net.hibiscus.naturespirit.blocks.LotusFlowerBlock",
     "net.hibiscus.naturespirit.blocks.WaterFlowerbedBlock",
-    "net.mcreator.thedeepvoid.block.VoidBlossomBlock",
+    "net.sombrius.thedeepvoid.block.VoidBlossomBlock",
     "com.Polarice3.Goety.common.blocks.CorpseBlossomBlock"}, remap = false)
 public abstract class ModFlowerBonemealMixin {
     @Inject(method = {"m_214148_", "performBonemeal"}, at = @At("HEAD"), cancellable = true, require = 1, remap = false)

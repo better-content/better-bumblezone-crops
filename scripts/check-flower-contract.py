@@ -109,8 +109,8 @@ def check(pack, cache):
     # input verification, not evidence that mixins applied or that runtime behavior passed.
     expected = {
         'natures_spirit-2.2.5-1.20.1.jar': ['net/hibiscus/naturespirit/blocks/LotusFlowerBlock.class', 'net/hibiscus/naturespirit/blocks/WaterFlowerbedBlock.class'],
-        'the_deep_void-1.98.1-forge-1.20.1.jar': ['net/mcreator/thedeepvoid/block/VoidBlossomBlock.class'],
-        'goety-2.5.53.1.jar': ['com/Polarice3/Goety/common/blocks/CorpseBlossomBlock.class'],
+        'the_deep_void-1.99.6-forge-1.20.1.jar': ['net/sombrius/thedeepvoid/block/VoidBlossomBlock.class'],
+        'goety-2.5.61.1.jar': ['com/Polarice3/Goety/common/blocks/CorpseBlossomBlock.class'],
     }
     mixin = (root / 'src/main/java/com/bettercontent/betterbumblezonecrops/mixin/ModFlowerBonemealMixin.java').read_text()
     for filename, classes in expected.items():

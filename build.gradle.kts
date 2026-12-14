@@ -39,8 +39,8 @@ val remapBumblezoneDevelopment by tasks.registering(Exec::class) {
 }
 dependencies {
     // Native wild-crop GameTests use the same Farmer's Delight file pinned by the pack.
-    runtimeOnly(fg.deobf("curse.maven:farmers-delight-398521:8007609"))
-    compileOnly(fg.deobf("curse.maven:the-bumblezone-362479:8548194")); add(bumblezoneDevelopment.name,fg.deobf("curse.maven:the-bumblezone-362479:8548194")); runtimeOnly(files(layout.buildDirectory.file("development-dependencies/bumblezone-mapped.jar")).builtBy(remapBumblezoneDevelopment)); annotationProcessor("org.spongepowered:mixin:0.8.5:processor"); minecraft("net.minecraftforge:forge:${property("minecraft_version")}-${property("forge_version")}"); testImplementation("org.junit.jupiter:junit-jupiter:5.10.2") }
+    runtimeOnly(fg.deobf("curse.maven:farmers-delight-398521:8765179"))
+    compileOnly(fg.deobf("curse.maven:the-bumblezone-362479:9914082")); add(bumblezoneDevelopment.name,fg.deobf("curse.maven:the-bumblezone-362479:9914082")); runtimeOnly(files(layout.buildDirectory.file("development-dependencies/bumblezone-mapped.jar")).builtBy(remapBumblezoneDevelopment)); annotationProcessor("org.spongepowered:mixin:0.8.5:processor"); minecraft("net.minecraftforge:forge:${property("minecraft_version")}-${property("forge_version")}"); testImplementation("org.junit.jupiter:junit-jupiter:5.10.2") }
 tasks.named<Jar>("jar") { finalizedBy("reobfJar") }
 val stageRuntimeJar by tasks.registering(Copy::class) { dependsOn(tasks.named("reobfJar")); from(layout.buildDirectory.file("reobfJar/output.jar")); into(layout.buildDirectory.dir("libs")); rename { "${base.archivesName.get()}-$version.jar" } }
 tasks.named("assemble") { dependsOn(stageRuntimeJar) }
@@ -49,7 +49,7 @@ tasks.test { useJUnitPlatform() }
 tasks.register("verifyFast") { dependsOn(tasks.named("check")) }
 tasks.register("verifyFull") { dependsOn(tasks.named("verifyFast"),tasks.named("runGameTestServer")) }
 tasks.processResources {
-    val props = mapOf("minecraft_version" to project.property("minecraft_version"), "forge_version" to project.property("forge_version"), "mod_id" to project.property("mod_id"), "mod_name" to project.property("mod_name"), "mod_version" to project.property("mod_version"))
+    val props = mapOf("minecraft_version" to project.property("minecraft_version"), "forge_version" to project.property("forge_min_version"), "mod_id" to project.property("mod_id"), "mod_name" to project.property("mod_name"), "mod_version" to project.property("mod_version"))
     inputs.properties(props); filesMatching(listOf("META-INF/mods.toml", "pack.mcmeta")) { expand(props) }
 }
 

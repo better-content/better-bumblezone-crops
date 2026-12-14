@@ -18,7 +18,7 @@ public final class ArsDispatchLedger {
     public synchronized void fail(String code) { if (fault == null) fault = code; }
     public synchronized void begin(List<String> ids) {
         if (current.get() != null) { fail("STALE_APPLY"); current.remove(); }
-        if (++starts > 4 || ids.size() != 72 || ids.stream().distinct().count() != 72
+        if (++starts > 4 || ids.isEmpty() || ids.size() > 4096 || ids.stream().distinct().count() != ids.size()
                 || ids.stream().filter(ID::equals).count() != 1 || ids.stream().anyMatch(s -> s.length() > 160)) {
             fail("APPLY_BOUNDS"); return;
         }
@@ -30,7 +30,7 @@ public final class ArsDispatchLedger {
         if (f == null) { fail("NO_APPLY"); return; }
         if (f.parse) { fail("UNMATCHED_BEFORE"); f.parse = false; }
         int i = f.before++;
-        if (i >= 72 || !f.ids.get(i).equals(row)) fail("ROW_ORDER");
+        if (i >= f.ids.size() || !f.ids.get(i).equals(row)) fail("ROW_ORDER");
         f.ordinal = i; f.parse = true; f.ars = ID.equals(row); f.digest = digest;
         if (f.ars && (++f.arsBefore != 1 || digest == null || digest.length() != 64)) fail("ARS_INPUT");
     }
@@ -52,15 +52,15 @@ public final class ArsDispatchLedger {
     public void after(String row) {
         Frame f = current.get();
         if (f == null || !f.parse) { fail("UNMATCHED_AFTER"); return; }
-        if (f.ordinal >= 72 || !f.ids.get(f.ordinal).equals(row)) fail("AFTER_ROW");
+        if (f.ordinal >= f.ids.size() || !f.ids.get(f.ordinal).equals(row)) fail("AFTER_ROW");
         if (f.ars && (++f.arsAfter != 1 || f.selected != 1 || f.bodies != 1)) fail("INCOMPLETE_ARS_PARSE");
         f.parse = false; f.ars = false; f.after++;
     }
     public synchronized void requireComplete(int arsOrdinal, String loadedImplementation) {
         Frame f = current.get();
-        if (fault != null || f == null || f.parse || f.before != 72 || f.after != 72
+        if (fault != null || f == null || f.parse || f.before != f.ids.size() || f.after != f.ids.size()
                 || f.arsBefore != 1 || f.arsAfter != 1 || f.selected != 1 || f.bodies != 1
-                || arsOrdinal < 0 || arsOrdinal >= 72 || !ID.equals(f.ids.get(arsOrdinal))
+                || arsOrdinal < 0 || arsOrdinal >= f.ids.size() || !ID.equals(f.ids.get(arsOrdinal))
                 || !BODY.equals(loadedImplementation) || !BODY.equals(f.body))
             throw new IllegalStateException("Incomplete original Ars codec dispatch/body proof: " + fault);
     }

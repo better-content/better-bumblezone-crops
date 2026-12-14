@@ -6,6 +6,7 @@ import io
 import warnings
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 import uuid
 import zipfile
 
@@ -17,6 +18,7 @@ def load(name):
     return module
 
 prepare = load('prepare-native-canonical-data')
+prepare.fixed_glm = load('fixed_native_glm_policy')  # Historical mutation controls only.
 archive = load('check-native-canonical-archive')
 
 
@@ -51,25 +53,25 @@ class CanonicalControls(unittest.TestCase):
         original = directory/'canonical-parent/global_loot_modifiers.json'
         original.parent.mkdir()
         original.write_bytes((root/'kubejs'/prepare.INDEX).read_bytes())
-        (directory/'frozen-scope.json').write_bytes(prepare.fixed_glm.POLICY.read_bytes())
+        (directory/'frozen-scope.json').write_bytes(prepare.glm.POLICY.read_bytes())
         data = dict(schema='bc.crops_canonical_snapshot.v2', pack_id=scope['pack_id'], pack_format=15,
-                    root=str(root), archives='SYNTHETIC_NOT_NATIVE', attempt=directory.name, scope_sha256=prepare.sha(prepare.SCOPE.read_bytes()),
+                    root=str(root), sdk_bindings_path=str(directory/'sdk-bindings.json'), attempt=directory.name, scope_sha256=prepare.sha(prepare.SCOPE.read_bytes()),
                     resources=rows, context_inputs=context, projection=synthetic_projection, global_index_projected=True)
         manifest = directory/'manifest.json'
         manifest.write_text(json.dumps(data))
         return directory, manifest, data
 
     def verify_with_synthetic_git(self, manifest, dirty=False):
-        original, original_projection, original_roles = prepare.git, prepare.fixed_glm.verify, prepare.verify_sdk_roles
+        original, original_projection, original_roles = prepare.git, prepare.glm.verify, prepare.verify_sdk_roles
         # Role admission is separately exercised by test_canonical_sdk_roles, never by this IO fixture.
         prepare.verify_sdk_roles = lambda data: None
         prepare.git = lambda root, *args: ('dirty' if dirty else '') if args[0] == 'status' else 'synthetic_blob'
         # This fixture tests snapshot IO/oracles only, NOT real Root/archive/Native closure.
-        prepare.fixed_glm.verify = lambda root, archives: ({'synthetic_control_only': True}, b'{"replace":true,"entries":[]}', (Path(root)/'kubejs'/prepare.INDEX).read_bytes())
+        prepare.glm.verify = lambda root, bindings: ({'synthetic_control_only': True}, b'{"replace":true,"entries":[]}', (Path(root)/'kubejs'/prepare.INDEX).read_bytes())
         try:
             return prepare.verify(manifest)
         finally:
-            prepare.git, prepare.fixed_glm.verify, prepare.verify_sdk_roles = original, original_projection, original_roles
+            prepare.git, prepare.glm.verify, prepare.verify_sdk_roles = original, original_projection, original_roles
 
     def test_exact_scope_and_context_not_projected(self):
         directory, manifest, data = self.fixture()
@@ -104,6 +106,60 @@ class CanonicalControls(unittest.TestCase):
             else:
                 with self.assertRaises(ValueError): archive.check(jar)
 
+    def test_live_projection_preserves_parent_order_and_rejects_missing_required_ids(self):
+        glm = prepare.glm
+        required = ['fixture:a']
+        declared = {'fixture:a', 'fixture:b', 'fixture:excluded'}
+        parent = ['fixture:b', 'other:outside', 'fixture:a']
+        self.assertEqual(glm.projection(parent, declared, required), ['fixture:b', 'fixture:a'])
+        self.assertEqual(glm.projection(parent[::-1], declared, required), ['fixture:a', 'fixture:b'])
+        for ids, sdk in [(parent[:-1], declared), (parent, declared - set(required))]:
+            with self.assertRaises(ValueError):
+                glm.projection(ids, sdk, required)
+        for ids in [parent + required, ['unsafe:../x'], ['bad']]:
+            with self.assertRaises(ValueError):
+                glm.entries(json.dumps(dict(replace=True, entries=ids)), True)
+
+    def test_live_archive_ownership_definition_codec_and_exclusion_controls(self):
+        glm = prepare.glm
+        directory = ROOT/'build/native-canonical-controls'/str(uuid.uuid4())
+        def write(name, data):
+            path = directory/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data))
+            return path
+        mid = 'fixture:included'
+        name = glm.resource(mid)
+        policy = write('policy.json', dict(recipe='test', required_ids=[mid]))
+        write('src/main/resources/'+glm.INDEX, dict(replace=False, entries=[]))
+        write('gradle/native-canonical-data-files.json', dict(resources=[name]))
+        write('kubejs/'+glm.INDEX, dict(replace=True, entries=['outside:other', mid]))
+        bindings = write('bindings.json', dict(canonical_providers=[]))
+        def jar(index, definition):
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, 'w') as z:
+                z.writestr(glm.INDEX, json.dumps(dict(replace=False, entries=index)))
+                z.writestr('META-INF/mods.toml', '[[mods]]\nmodId="fixture"\n')
+                if definition:
+                    z.writestr(name, json.dumps(dict(type='fixture:codec')))
+            return output.getvalue()
+        with patch.object(glm, 'REPO', directory), patch.object(glm, 'POLICY', policy):
+            for fault in ('none', 'missing', 'duplicate', 'wrong_owner', 'codec', 'unindexed'):
+                write('kubejs/'+name, dict(type='fixture:wrong' if fault == 'codec' else 'fixture:codec'))
+                ids = ['fixture:excluded'] + ([] if fault == 'unindexed' else [mid])
+                archives = [('archive://sdk.jar', jar(ids, fault not in ('missing', 'wrong_owner')))]
+                if fault in ('duplicate', 'wrong_owner'):
+                    archives.append(('archive://other.jar', jar([], True)))
+                with self.subTest(fault=fault), patch.object(glm, 'original_archives', return_value=archives):
+                    if fault == 'none':
+                        model, index, _ = glm.verify(directory, bindings)
+                        self.assertEqual(json.loads(index), dict(replace=True, entries=[mid]))
+                        self.assertEqual(model['excluded_sdk_ids'], ['fixture:excluded'])
+                        self.assertEqual(model['resources'][0]['expected_owner']['kind'], 'canonical_factory')
+                    else:
+                        with self.assertRaises(ValueError):
+                            glm.verify(directory, bindings)
+
     def test_fixed_226_72_77_53_policy_mutation_controls(self):
         model = json.loads(prepare.fixed_glm.POLICY.read_bytes())
         self.assertEqual(len(prepare.fixed_glm.validate_model(model)), 72)
@@ -126,10 +182,13 @@ class CanonicalControls(unittest.TestCase):
         self.assertIn("tasks.register('prepareCanonicalDataSnapshot')", script)
         self.assertIn("dependsOn('prepareCanonicalDataSnapshot')", script)
         self.assertIn("file('.native-fixture-inputs/' + token + '/manifest.json')", script)
-        for binding in ('BC_CANONICAL_PACK_ROOT', 'BC_CANONICAL_ARCHIVES', 'BC_CANONICAL_ACTIVITY', 'BC_OWNER_SESSION'):
-            self.assertIn(binding, script)
+        self.assertIn('BC_CANONICAL_PACK_ROOT', script)
+        self.assertIn('bcCanonicalSdkRoles()', script)
+        for binding in ('BC_CANONICAL_ARCHIVES', 'BC_CANONICAL_ACTIVITY', 'BC_OWNER_SESSION', 'BC_RETENTION_REGISTRY'):
+            self.assertNotIn(binding, script + (ROOT/'scripts/prepare-native-canonical-data.py').read_text())
         self.assertIn('Required canonical native inputs missing', script)
-        self.assertIn("'--attempt', token, '--task', bindings.BC_CANONICAL_ACTIVITY", script)
+        self.assertIn("'--attempt', token", script)
+        self.assertIn('destination.mkdir(parents=True, exist_ok=False)', (ROOT/'scripts/prepare-native-canonical-data.py').read_text())
         self.assertIn("minecraft.runs.getByName('gameTestServer')", script)
         self.assertIn("expected = run.name == 'gameTestServer'", script)
         self.assertIn("create-328085:7178761", script)

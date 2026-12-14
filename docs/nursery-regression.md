@@ -12,8 +12,14 @@ The task selects the nursery namespace, checks production runtime and source arc
 
 ## Canonical CI inputs
 
-CI requires the nonsecret repository variable `BC_CI_PACK_REF` to contain a reviewed, full 40-character pack commit. The pinned pack's `.github/scripts/prepare-native-ci-inputs.py` validates indexed source/provider identities and exact upstream archive hashes, then registers this invocation's retained input scope. CI does not use a moving branch or silently fall back to historical providers. The same full `verifyFull` gate remains mandatory.
+CI checks out the full pack commit in `BC_CI_PACK_REF` and uses its `.github/scripts/prepare-provider-jars.py` to stage indexed providers. Locally, use an existing qualified stage or prepare one from a clean pack checkout:
 
-Local callers retain the explicit `BC_CANONICAL_PACK_ROOT`, `BC_CANONICAL_ARCHIVES`, `BC_CANONICAL_ACTIVITY`, `BC_OWNER_SESSION` and `BC_CUSTOM_MOD_JAR_DIR` bindings. `BC_RETENTION_REGISTRY` may name an absolute, non-symlink registry for an isolated invocation; otherwise the existing `/home/dev/.worklane/disposable-tasks.json` is used. Active task, matching owner and admitted destination checks are unchanged.
+```sh
+export BC_CANONICAL_PACK_ROOT=/absolute/path/to/better-content-modpack
+export BC_CUSTOM_MOD_JAR_DIR="$(mktemp -d)/providers"
+python3 "$BC_CANONICAL_PACK_ROOT/.github/scripts/prepare-provider-jars.py" \
+  --pack-root "$BC_CANONICAL_PACK_ROOT" --repository better-bumblezone-crops --output "$BC_CUSTOM_MOD_JAR_DIR"
+./gradlew verifyFull --max-workers=2 --no-build-cache
+```
 
-The reviewed production-input list follows the consolidation's explicit Creating Space/day-length retirement, binds the actual bundled Valkyrien Skies interface patch, and preserves the already-selected `both` side for The One Probe (unchanged upstream bytes). The fixed 226-parent, 77-raw, 72-selected and 53-SDK-archive checks and data/codec assertions remain intact. This input reconciliation is not a native pass or full-pack qualification.
+No agent session, activity registry or separate archive cache is needed. Gradle resolves the declared original SDK archives; preparation checks their packwiz coordinates and hashes, scans their indexes and nested archives, and projects the pack's replacement index in canonical order. All selected definitions must have unambiguous owners and decode in Forge. The snapshot records omitted SDK IDs; failed decodes never remove entries. The historical projection under `scripts/testdata/` is only a mutation-test input. Keep `.native-fixture-inputs/<UUID>/` and `run-gametest/attempts/<UUID>/` together as evidence. The isolated nursery command above remains a separate invocation.
