@@ -19,16 +19,5 @@
   "ubesdelight:wild_ginger": "food crop",
   "ubesdelight:wild_lemongrass": "food crop",
   "supplementaries:wild_flax": "fiber crop",
-  "natures_spirit:blue_wisteria_vines": "tree foliage",
-  "natures_spirit:blue_wisteria_vines_plant": "tree foliage",
-  "natures_spirit:white_wisteria_vines": "tree foliage",
-  "natures_spirit:white_wisteria_vines_plant": "tree foliage",
-  "natures_spirit:pink_wisteria_vines": "tree foliage",
-  "natures_spirit:pink_wisteria_vines_plant": "tree foliage",
-  "natures_spirit:purple_wisteria_vines": "tree foliage",
-  "natures_spirit:purple_wisteria_vines_plant": "tree foliage",
-  "natures_spirit:blue_wisteria_leaves": "tree foliage",
-  "natures_spirit:white_wisteria_leaves": "tree foliage",
-  "natures_spirit:pink_wisteria_leaves": "tree foliage",
-  "natures_spirit:purple_wisteria_leaves": "tree foliage"
+  "regions_unexplored:flowering_leaves": "tree foliage"
 }

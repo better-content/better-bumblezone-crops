@@ -80,7 +80,8 @@ def check(pack, cache):
     untagged = {'minecraft:spore_blossom', 'hexerei:flowering_lily_pad', 'ars_elemental:spore_blossom_up',
                 'the_deep_void:corpse_blossom', 'the_deep_void:pus_flower', 'the_deep_void:void_blossom', 'the_deep_void:void_rose',
                 'goety:corpse_blossom', 'twilightforest:huge_water_lily', 'projectvibrantjourneys:pink_lotus',
-                'natures_spirit:helvola', 'eanimod:growable_cornflower'}
+                'regions_unexplored:flowering_lily_pad', 'regions_unexplored:cactus_flower',
+                'regions_unexplored:cave_hyssop', 'regions_unexplored:cattail', 'eanimod:growable_cornflower'}
     untagged.update('projectvibrantjourneys:' + color + '_wildflowers' for color in ['blue', 'mixed', 'orange', 'purple', 'white', 'yellow'])
     assert untagged <= plants, 'Source-reviewed decorative flower disappeared from catalogue'
 
@@ -108,7 +109,10 @@ def check(pack, cache):
     # Bytecode symbol contracts for each optional direct-native bonemeal override. This is
     # input verification, not evidence that mixins applied or that runtime behavior passed.
     expected = {
-        'natures_spirit-2.2.5-1.20.1.jar': ['net/hibiscus/naturespirit/blocks/LotusFlowerBlock.class', 'net/hibiscus/naturespirit/blocks/WaterFlowerbedBlock.class'],
+        'RegionsUnexploredForge-0.5.6+1.20.1.jar': [
+            'net/regions_unexplored/world/level/block/plant/tall/RuDoubleFlowerBlock.class',
+            'net/regions_unexplored/world/level/block/plant/aquatic/FloweringLilyBlock.class',
+            'net/regions_unexplored/world/level/block/plant/flower/GroundCoverBlock.class'],
         'the_deep_void-1.99.6-forge-1.20.1.jar': ['net/sombrius/thedeepvoid/block/VoidBlossomBlock.class'],
         'goety-2.5.61.1.jar': ['com/Polarice3/Goety/common/blocks/CorpseBlossomBlock.class'],
     }
@@ -126,9 +130,14 @@ def check(pack, cache):
     sources = root / 'src/main/java/com/bettercontent/betterbumblezonecrops'
     for hook in hooks:
         assert (sources / 'mixin' / (hook + '.java')).is_file(), 'Configured hook lacks source: ' + hook
-    with ZipFile(cache / 'natures_spirit-2.2.5-1.20.1.jar') as archive:
-        stem = archive.read('net/hibiscus/naturespirit/blocks/LotusStemBlock.class')
-        assert b'grow' in stem and b'm_213898_' in stem, 'Re-review lotus growth hooks for changed native methods'
+    if any(name.startswith('natures_spirit-') for name in pinned):
+        assert 'natures_spirit-2.2.5-1.20.1.jar' in pinned and 'natures_spirit:helvola' in plants
+        with ZipFile(cache / 'natures_spirit-2.2.5-1.20.1.jar') as archive:
+            for block in ('LotusFlowerBlock', 'WaterFlowerbedBlock'):
+                cls = 'net/hibiscus/naturespirit/blocks/' + block
+                assert b'm_214148_' in archive.read(cls + '.class') and cls.replace('/', '.') in mixin
+            stem = archive.read('net/hibiscus/naturespirit/blocks/LotusStemBlock.class')
+            assert b'grow' in stem and b'm_213898_' in stem, 'Re-review lotus growth hooks for changed native methods'
     ars_pin = next(name for name in pinned if name.startswith('ars_nouveau-'))
     with ZipFile(cache / ars_pin) as archive:
         placement = archive.read('com/hollingsworth/arsnouveau/api/ritual/features/PlaceBlockFeature.class')
