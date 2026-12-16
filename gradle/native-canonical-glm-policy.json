@@ -2,7 +2,7 @@
   "recipe": "TRANSFORMED nonshipping replace=true index: canonical order intersected with the exact SDK and source declarations, before any codec parsing",
   "required_ids": ["better_bumblezone_crops:propagation", "ars_nouveau:dungeon_loot"],
   "native_loader_apply": {
-    "forge_version": "47.4.22",
+    "forge_version": "47.4.29",
     "class_resource": "net/minecraftforge/common/loot/LootModifierManager.class",
     "mapped_class_sha256": "189fc5d8f28c881a070b56df6d0ce8dffd164010d40838b42f173407bd345a84"
   }
